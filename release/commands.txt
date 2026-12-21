@@ -1,0 +1,10 @@
+Development requirements
+Rust stable MSVC, the Visual Studio C++ build tools, Node.js 24 or later, Python 3.12 x64, uv, and FFmpeg with libvorbis.
+Run npm ci, npm run build, then cargo run.
+
+Windows release
+Build the frontend with npm run build.
+Build the Rust launcher with cargo build --release.
+Copy target/release/stilltrack.exe and FFmpeg executables ffmpeg.exe and ffprobe.exe into the same folder.
+Double-click stilltrack.exe. It opens a loopback-only browser player.
+On the first local separation, StillTrack installs its private Python worker environment and the selected Demucs model.

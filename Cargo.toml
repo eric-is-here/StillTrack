@@ -1,0 +1,28 @@
+[package]
+name = "stilltrack"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = "0.8"
+tokio = {version="1", features=["full"]}
+futures-util = "0.3"
+tokio-util = {version="0.7", features=["io-util"]}
+serde = {version="1",features=["derive"]}
+serde_json = "1"
+anyhow = "1"
+uuid = {version="1",features=["v4","serde"]}
+include_dir = "0.7"
+mime_guess = "2"
+reqwest = {version="0.12", default-features=false, features=["json","rustls-tls","stream","multipart"]}
+rusqlite = {version="0.37",features=["bundled"]}
+dirs = "6"
+fs2 = "0.4"
+webbrowser = "1"
+zip = {version="4",default-features=false}
+
+[target.'cfg(windows)'.dependencies]
+keyring = {version="3",features=["windows-native"]}
+
+[profile.dev]
+debug = 0

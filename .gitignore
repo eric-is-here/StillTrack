@@ -1,0 +1,8 @@
+/node_modules/
+/dist/
+/target/
+/.testdata/
+/release/*.exe
+/release/*.pdb
+release.zip
+__pycache__/
