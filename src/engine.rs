@@ -12,9 +12,13 @@ pub async fn local(app:&App,job:&Job,dir:&FsPath)->Result<()>{let root=&app.root
  ensure!(available>5_000_000_000,"Free at least 5 GB to install the local AI runtime");
  app.report("Preparing the local audio engine",5);
  let runtime_dir=root.join("runtime");
- let mut v=Command::new("uv");
- v.args(["venv","--python","3.12"]).arg(&runtime_dir);
- run(&mut v).await?;
+ if !py(root).is_file(){
+  let mut v=Command::new("uv");
+  v.args(["venv","--python","3.12"]);
+  if runtime_dir.exists(){v.arg("--clear");}
+  v.arg(&runtime_dir);
+  run(&mut v).await?;
+ }
  let mut c=Command::new("uv");
  c.args(["pip","install","--python"]).arg(py(root)).arg("--index").arg("https://download.pytorch.org/whl/cu128").args(["torch==2.8.0","torchaudio==2.8.0","demucs==4.0.1","soundfile==0.14.0","numpy==2.3.3"]);
  let mut ch=c.stdout(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true).spawn()?;
