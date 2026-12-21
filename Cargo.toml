@@ -10,6 +10,7 @@ futures-util = "0.3"
 tokio-util = {version="0.7", features=["io-util"]}
 serde = {version="1",features=["derive"]}
 serde_json = "1"
+base64 = "0.22"
 anyhow = "1"
 uuid = {version="1",features=["v4","serde"]}
 include_dir = "0.7"
