@@ -1,0 +1,13 @@
+# From the StillTrack directory, with FFmpeg on PATH
+# uv venv --python 3.13 demucs/.venv
+# uv pip install --python demucs/.venv --torch-backend auto -r demucs/requirements.txt
+# Use --torch-backend cu130 to reproduce the tested Windows CUDA setup.
+demucs==4.1.0
+diffq==0.2.4
+deformer @ https://github.com/facebookresearch/DeFormer/archive/479901744958475bca09d0c1e52ae088752fb056.zip
+huggingface-hub==2.8.0
+numpy
+onnx==1.24.0
+onnxruntime-gpu==1.32.0
+torch==2.10.0
+torchaudio==2.10.0

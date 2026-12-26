@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101015" />
+    <title>StillTrack · Project Player</title>
+    <link rel="icon" href="./favicon.ico" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <span class="brand"
+          ><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span
+          >StillTrack</span
+        >
+        <span class="subtitle">Project Player</span>
+        <button class="plain" id="help"><i data-icon="help"></i>How to use</button>
+        <button id="another" hidden><i data-icon="folder"></i>Open project</button>
+      </nav>
+    </header>
+    <input type="file" id="file" accept=".dawproject" hidden />
+    <main>
+      <section id="welcome" aria-labelledby="title">
+        <div id="drop">
+          <div class="art" aria-hidden="true">
+            <canvas id="ribbons" width="1800" height="450"></canvas>
+            <div class="stack"><span></span><span></span><span id="cover"></span></div>
+          </div>
+          <h1 id="title">Open a project</h1>
+          <p>Drag and drop a <strong>.dawproject</strong> file here</p>
+          <button id="browse" class="primary"><i data-icon="folder"></i>Choose file</button>
+        </div>
+        <p class="privacy"><i data-icon="lock"></i>Your audio stays on this device</p>
+      </section>
+      <section id="workspace" hidden aria-label="Project mixer">
+        <div class="summary">
+          <div class="tile"><i data-icon="layers"></i></div>
+          <div class="info">
+            <h1 id="name"></h1>
+            <div id="meta"></div>
+          </div>
+          <button id="reset" class="plain"><i data-icon="reset"></i>Reset mix</button>
+        </div>
+        <div class="mixer">
+          <div class="grid">
+            <div class="corner"><i data-icon="layers"></i>Stems</div>
+            <div id="ruler"></div>
+            <div id="tracks"></div>
+            <div id="timeline" tabindex="0" role="slider" aria-label="Playhead" aria-valuemin="0">
+              <div id="region" hidden></div>
+              <div id="head"></div>
+            </div>
+          </div>
+          <div class="transport">
+            <div class="playback">
+              <button class="plain" id="back" aria-label="Back 5 seconds">
+                <i data-icon="back"></i>
+              </button>
+              <button class="primary" id="play" aria-label="Play"><i data-icon="play"></i></button>
+              <button class="plain" id="forward" aria-label="Forward 5 seconds">
+                <i data-icon="forward"></i>
+              </button>
+              <div class="time"><span id="now"></span> / <span id="end"></span></div>
+            </div>
+            <div class="volume">
+              <button class="plain" id="mute" aria-label="Mute master">
+                <i data-icon="volume"></i>
+              </button>
+              <input id="master" type="range" aria-label="Master volume" min="0" max="100" />
+              <output for="master"></output>
+            </div>
+            <div class="practice">
+              <button id="loop"><i data-icon="repeat"></i>Loop</button>
+              <button id="pitch"><i data-icon="note"></i>Pitch <b></b></button>
+              <button id="tempo"><i data-icon="speed"></i>Tempo <b></b></button>
+              <button id="lyrics"><i data-icon="lyrics"></i>Lyrics</button>
+            </div>
+          </div>
+        </div>
+        <section id="panel" hidden></section>
+      </section>
+      <div id="error" role="alert" hidden></div>
+    </main>
+    <template id="stem">
+      <div class="track">
+        <div class="strip">
+          <i class="dot"></i><strong></strong><button>M</button><button>S</button>
+        </div>
+        <div class="volume">
+          <i data-icon="volume"></i><input type="range" min="0" max="100" /><output></output>
+        </div>
+      </div>
+      <div class="wave"><canvas></canvas></div>
+    </template>
+    <dialog id="guide" aria-labelledby="guide-title">
+      <div class="heading">
+        <h2 id="guide-title">How to use</h2>
+        <button class="plain" id="close" aria-label="Close"><i data-icon="x"></i></button>
+      </div>
+      <p>
+        In StillTrack, choose <strong>Export → Project Export</strong>. Share the resulting
+        .dawproject file with your listener.
+      </p>
+      <p>
+        Drop that file here or choose it from your device. This player reads projects exported by
+        StillTrack. All audio stays in your browser.
+      </p>
+      <p>
+        Press <strong>Space</strong> to play or pause. Click a waveform to seek or use the arrow
+        keys to skip five seconds.
+      </p>
+      <p>
+        Use <strong>M</strong> to mute a stem and <strong>S</strong> to solo it. Reset mix restores
+        the shared levels. Playback changes last until you close or reload the project.
+      </p>
+    </dialog>
+    <dialog id="loading" aria-label="Opening project">
+      <div class="heading">
+        <h2>Opening project</h2>
+        <b id="percent"></b>
+      </div>
+      <progress value="0" max="100" aria-label="Opening project"></progress>
+      <button id="cancel">Cancel</button>
+    </dialog>
+    <noscript>Enable JavaScript to open a StillTrack project.</noscript>
+  </body>
+</html>

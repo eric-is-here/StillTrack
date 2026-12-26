@@ -1,8 +1,4 @@
-/node_modules/
-/dist/
 /target/
-/.testdata/
-/release/*.exe
-/release/*.pdb
-release.zip
+/demucs/.venv/
+/.ruff_cache/
 __pycache__/

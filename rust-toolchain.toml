@@ -1,0 +1,5 @@
+[toolchain]
+# ort-sys rc.11 locates runtime DLLs using the pre-Cargo 1.100 build layout.
+channel = "1.99.0"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

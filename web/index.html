@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101114" />
+    <title>StillTrack · Stem splitter</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <button
+          id="library-toggle"
+          class="plain"
+          aria-label="Library"
+          aria-controls="library"
+          aria-expanded="false"
+          title="Library"
+        >
+          <i data-icon="sidebar"></i>
+        </button>
+        <div class="brand">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>StillTrack
+        </div>
+        <button class="plain" id="guide"><i data-icon="help"></i>How to use</button>
+        <button class="primary" id="upload"><i data-icon="plus"></i>New track</button>
+      </nav>
+    </header>
+    <div id="workspace">
+      <button id="shade" aria-label="Close library" hidden></button>
+      <aside id="library" aria-label="Track library" hidden>
+        <div class="flex library-title">
+          <h2>Library</h2>
+          <button class="plain" id="hide-library" aria-label="Hide library">
+            <i data-icon="x"></i>
+          </button>
+        </div>
+        <label id="filter-box"
+          ><i data-icon="search"></i
+          ><input type="search" id="filter" aria-label="Search library" placeholder="Search tracks"
+        /></label>
+        <div id="saved"></div>
+        <small id="storage-note">Saved in this browser</small>
+      </aside>
+      <main inert>
+        <section class="song">
+          <canvas id="art" width="256" height="256" aria-hidden="true"></canvas>
+          <div class="info">
+            <div class="title">
+              <h1 id="name">Afterglow</h1>
+              <span id="demo">Demo</span>
+            </div>
+            <div class="meta">
+              <span id="format">WAV</span><b>·</b><span id="duration">1:04</span><b>·</b>44.1 kHz
+              <span id="bpm"></span>
+              <span id="engine-info" hidden></span>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="mode">
+              <i data-icon="layers"></i><span>4-Stem</span><i data-icon="down"></i>
+            </button>
+            <button id="export" class="primary"><i data-icon="download"></i>Export</button>
+          </div>
+        </section>
+        <section class="mixer" aria-label="Stem mixer">
+          <div class="grid" id="grid">
+            <div class="tools">
+              <button class="plain" id="reset"><i data-icon="reset"></i>Reset mix</button>
+            </div>
+            <div id="ruler"></div>
+            <div id="stems"></div>
+            <div
+              id="timeline"
+              tabindex="0"
+              role="slider"
+              aria-label="Playhead"
+              aria-valuemin="0"
+              aria-valuenow="0"
+              aria-valuemax="64"
+            >
+              <div id="region" hidden></div>
+              <div id="head"></div>
+            </div>
+          </div>
+          <div class="transport">
+            <div class="playback">
+              <button
+                class="plain"
+                id="back"
+                title="Back 5 seconds (←)"
+                aria-label="Back 5 seconds"
+              >
+                <i data-icon="back"></i>
+              </button>
+              <button class="primary" id="play" title="Play (Space)" aria-label="Play">
+                <i data-icon="play"></i>
+              </button>
+              <button
+                class="plain"
+                id="forward"
+                title="Forward 5 seconds (→)"
+                aria-label="Forward 5 seconds"
+              >
+                <i data-icon="forward"></i>
+              </button>
+              <div class="master">
+                <button
+                  class="plain"
+                  id="master-mute"
+                  title="Mute master"
+                  aria-label="Mute master"
+                  aria-pressed="false"
+                >
+                  <i data-icon="volume"></i>
+                </button>
+                <input
+                  type="range"
+                  id="master-volume"
+                  min="0"
+                  max="100"
+                  value="100"
+                  aria-label="Master volume"
+                />
+                <output for="master-volume" id="master-level">100%</output>
+              </div>
+              <div class="time">
+                <span id="now">0:00</span> <span>/</span> <span id="end">1:04</span>
+              </div>
+            </div>
+            <div class="practice">
+              <button id="loop"><i data-icon="repeat"></i>Loop</button>
+              <button id="pitch"><i data-icon="note"></i>Pitch <strong>0</strong></button>
+              <button id="tempo"><i data-icon="speed"></i>Tempo <strong>1×</strong></button>
+              <button id="lyrics"><i data-icon="lyrics"></i>Lyrics</button>
+            </div>
+          </div>
+        </section>
+        <section id="panel" hidden></section>
+        <section id="video-player" hidden aria-label="Source video">
+          <p id="video-status" role="status"></p>
+          <video
+            id="video"
+            playsinline
+            muted
+            preload="auto"
+            aria-label="Video with stem mix"
+          ></video>
+          <div class="video-controls">
+            <button id="video-play" class="plain" aria-label="Play video">
+              <i data-icon="play"></i>
+            </button>
+            <input
+              type="range"
+              id="video-seek"
+              min="0"
+              step="0.001"
+              value="0"
+              aria-label="Video position"
+            />
+            <span id="video-time"></span>
+            <button
+              id="video-fullscreen"
+              class="plain"
+              title="Full screen"
+              aria-label="Full screen"
+            >
+              <i data-icon="expand"></i>
+            </button>
+          </div>
+        </section>
+        <div class="footer">
+          <span><i data-icon="lock"></i>Processed locally on your device</span>
+          <button id="analysis" class="plain"><i data-icon="wave"></i>Instrument analysis</button>
+        </div>
+      </main>
+    </div>
+    <dialog id="modal" aria-labelledby="heading">
+      <div class="dialog-head">
+        <h2 id="heading"></h2>
+        <button class="plain" id="close" aria-label="Close"><i data-icon="x"></i></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <input
+      type="file"
+      id="source"
+      hidden
+      accept=".mp3,.wav,.flac,.m4a,.mp4,.webm,.mov,.avi,.dawproject"
+    />
+    <input type="file" id="project-file" hidden accept=".dawproject" />
+    <input type="file" id="lrc" hidden accept=".lrc,.txt" />
+  </body>
+</html>
