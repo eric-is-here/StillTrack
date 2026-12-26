@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" role="img" aria-label="StillTrack">
+  <rect width="112" height="112" rx="25" fill="#12111c"/>
+  <g transform="translate(56 56) skewX(-9)" stroke="#bba4ff" stroke-width="8" stroke-linecap="round">
+    <path d="M-28 -8v16 M-14 -19v38 M0 -28v56 M14 -16v32 M28 -5v10"/>
+  </g>
+</svg>
