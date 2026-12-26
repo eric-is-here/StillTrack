@@ -161,6 +161,23 @@ nav {
 #upload {
   height: 39px;
 }
+#github {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  height: 40px;
+  border-radius: 9px;
+  color: #e4e3ee;
+}
+#github svg {
+  width: 23px;
+  height: 23px;
+}
+#github:hover,
+#github:focus-visible {
+  color: var(--accent);
+  background: #24242f;
+}
 .song {
   gap: 20px;
   margin: clamp(28px, 5vh, 58px) 0 28px;
@@ -1187,6 +1204,12 @@ progress {
   }
 }
 @media (max-width: 365px) {
+  #upload svg {
+    display: none;
+  }
+  #upload {
+    padding: 0 7px;
+  }
   .playback {
     gap: 4px;
   }
@@ -1445,7 +1468,7 @@ main {
 }
 @media (max-width: 640px) {
   nav {
-    gap: 9px;
+    gap: clamp(5px, 5vw - 11px, 9px);
   }
   #library-toggle {
     width: 22px;
