@@ -1,4 +1,4 @@
-# StillTrack 2.0.0
+# StillTrack v2.0.0
 
 StillTrack splits a song or video into synchronized audio tracks so you can mute the vocals, learn a bass line, or share a mix with a friend. The Rust app runs on your computer. The browser-only **Project Player** lets a listener open your exported mix without installing the app or running separation again.
 
