@@ -160,6 +160,23 @@ nav {
   margin-left: auto;
   font-weight: 500;
 }
+#github {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  height: 40px;
+  border-radius: 9px;
+  color: #e4e3ee;
+}
+#github svg {
+  width: 23px;
+  height: 23px;
+}
+#github:hover,
+#github:focus-visible {
+  color: var(--accent);
+  background: #24242f;
+}
 #welcome {
   min-height: calc(100svh - 77px);
   padding: 52px 0 max(66px, 9vh);
@@ -783,7 +800,7 @@ progress {
     font-size: 13px;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 510px) {
   body:has(#another:not([hidden])) #help {
     font-size: 0;
     gap: 0;
@@ -791,6 +808,14 @@ progress {
   #help svg {
     width: 20px;
     height: 20px;
+  }
+}
+@media (max-width: 390px) {
+  nav {
+    gap: 6px;
+  }
+  #another svg {
+    display: none;
   }
 }
 @media (max-width: 360px) {
@@ -806,7 +831,7 @@ progress {
   .strip strong {
     font-size: 11px;
   }
-  #another svg {
-    display: none;
+  #another {
+    padding: 0 7px;
   }
 }
