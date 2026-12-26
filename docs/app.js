@@ -80,8 +80,34 @@ function showError(message) {
   $('#error').hidden = false
   errorTimer = setTimeout(() => ($('#error').hidden = true), 6500)
 }
-$('#help').onclick = () => $('#guide').showModal()
+const redeemForm = $('#redeem-form')
+const code = $('#code')
+$('#help').onclick = () => {
+  $('#redeem').hidden = false
+  $('#redeem').setAttribute('aria-expanded', 'false')
+  redeemForm.hidden = true
+  redeemForm.reset()
+  $('#code-error').hidden = true
+  $('#guide').showModal()
+}
 $('#close').onclick = () => $('#guide').close()
+$('#redeem').onclick = () => {
+  $('#redeem').hidden = true
+  $('#redeem').setAttribute('aria-expanded', 'true')
+  redeemForm.hidden = false
+  code.focus()
+}
+code.oninput = () => ($('#code-error').hidden = true)
+redeemForm.onsubmit = (event) => {
+  event.preventDefault()
+  if (code.value.trim().toLowerCase() !== 'ztmy') {
+    $('#code-error').hidden = false
+    code.select()
+    return
+  }
+  $('#guide').close()
+  openProject(null)
+}
 $('#drop').onclick = $('#another').onclick = () => $('#file').click()
 $('#file').onchange = (e) => {
   const file = e.target.files[0]
@@ -111,15 +137,32 @@ function progress(value) {
   $('#percent').textContent = value + '%'
   $('progress').value = value
 }
+// Audio decoding is a window API. Transfer channel buffers back to the worker.
+async function decodeStem(decoder, encoded, port) {
+  try {
+    const audio = await decoder.decodeAudioData(encoded)
+    if (audio.numberOfChannels !== 2) throw Error('Expected stereo audio.')
+    const left = audio.getChannelData(0)
+    const right = audio.getChannelData(1)
+    port.postMessage({ left, right }, [left.buffer, right.buffer])
+  } catch {
+    port.postMessage({ error: 'Could not decode the demo. Try a browser with Opus support.' })
+  } finally {
+    port.close()
+  }
+}
 function openProject(file) {
-  if (!file.name.toLowerCase().endsWith('.dawproject'))
+  if (file && !file.name.toLowerCase().endsWith('.dawproject'))
     return showError('Choose a StillTrack .dawproject file.')
   $('#error').hidden = true
   pause()
   progress(0)
   loading.showModal()
   try {
-    const worker = (reader = new Worker(new URL('./project.js', import.meta.url)))
+    const decoder = file ? null : new OfflineAudioContext(2, 1, 44100)
+    const worker = (reader = new Worker(new URL('./project.js', import.meta.url), {
+      type: 'module',
+    }))
     worker.onerror = () => {
       if (reader !== worker) return
       finishReading()
@@ -128,6 +171,7 @@ function openProject(file) {
     worker.onmessage = ({ data }) => {
       if (reader !== worker) return
       if ('percent' in data) return progress(data.percent)
+      if (data.encoded) return decodeStem(decoder, data.encoded, data.port)
       finishReading()
       if (data.error) return showError(data.error)
       render(data.session)

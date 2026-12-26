@@ -1,3 +1,5 @@
+import { downloadDemo } from './demo.js'
+
 // StillTrack v1 writes a ZIP with stored entries, known sizes and canonical PCM headers.
 // In a worker, read only the manifest and the arranged WAVs, one stem at a time.
 const rate = 44100
@@ -106,35 +108,48 @@ function decode(data, frames) {
       h.getUint32(40, true) === frames * 4,
     'Expected stereo 44.1 kHz WAV stems.',
   )
-  const pcm = new Int16Array(data, 44)
+  return new Int16Array(data, 44)
+}
+function waveform(pcm, frames) {
   const peaks = new Float32Array(Math.min(frames, 4000))
   const step = pcm.length / peaks.length
   for (let i = 0; i < peaks.length; i++) {
     const end = Math.floor((i + 1) * step)
     for (let j = Math.floor(i * step); j < end; j++) peaks[i] = Math.max(peaks[i], Math.abs(pcm[j]))
   }
-  return { pcm, peaks }
+  return peaks
+}
+async function readProject(file) {
+  const entries = await index(file)
+  const meta = entries.get('stilltrack/session.json')
+  check(meta.blob.size <= 8 * 1024 * 1024)
+  const session = JSON.parse(new TextDecoder().decode(await read(meta)))
+  async function loadTrack(name) {
+    const entry = entries.get('audio/' + name + '.wav')
+    check(entry && entry.blob.size === 44 + session.frames * 4, 'A stem is missing or incomplete.')
+    return decode(await read(entry), session.frames)
+  }
+  return { session, loadTrack, start: 0, parallel: 1 }
 }
 self.onmessage = async ({ data: file }) => {
   try {
-    const entries = await index(file)
-    const meta = entries.get('stilltrack/session.json')
-    check(meta.blob.size <= 8 * 1024 * 1024)
-    const session = JSON.parse(new TextDecoder().decode(await read(meta)))
+    const { session, loadTrack, start, parallel } = file
+      ? await readProject(file)
+      : await downloadDemo()
     validate(session)
     const buffers = []
-    for (const [i, track] of session.tracks.entries()) {
-      const entry = entries.get('audio/' + track.name + '.wav')
-      check(
-        entry && entry.blob.size === 44 + session.frames * 4,
-        'A stem is missing or incomplete.',
-      )
-      const { pcm, peaks } = decode(await read(entry), session.frames)
-      track.pcm = pcm
-      track.peaks = peaks
-      buffers.push(pcm.buffer, peaks.buffer)
-      postMessage({ percent: Math.round((100 * (i + 1)) / session.tracks.length) })
+    const queue = session.tracks.entries()
+    let done = 0
+    async function processTracks() {
+      for (const [i, track] of queue) {
+        track.pcm = await loadTrack(track.name, i)
+        track.peaks = waveform(track.pcm, session.frames)
+        buffers.push(track.pcm.buffer, track.peaks.buffer)
+        done++
+        postMessage({ percent: start + Math.round(((100 - start) * done) / session.tracks.length) })
+      }
     }
+    await Promise.all(Array.from({ length: parallel }, processTracks))
     postMessage({ session }, buffers)
   } catch (error) {
     postMessage({

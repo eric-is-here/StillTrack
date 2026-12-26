@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "title": "ずっと真夜中でいいのに。『秒針を噛む』MV (ZUTOMAYO – Byoushinwo Kamu)",
+  "frames": 11999302,
+  "model": "12",
+  "engine": "deformer",
+  "runtime": "onnx",
+  "analysis": "31.32,24.99,24.04,10.87,1.19,7.14,0.02,0.03,0.31,0.00,0.09,0.00",
+  "bpm": 130,
+  "auto": true,
+  "detected": ["Vocals", "Drums", "Bass", "Piano", "Acoustic Guitar", "Electric Guitar"],
+  "tracks": [
+    {
+      "name": "Vocals",
+      "gain": 100,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "name": "Drums",
+      "gain": 100,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "name": "Bass",
+      "gain": 100,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "name": "Piano",
+      "gain": 100,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "name": "Acoustic Guitar",
+      "gain": 100,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "name": "Electric Guitar",
+      "gain": 100,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "name": "Other",
+      "gain": 100,
+      "mute": false,
+      "solo": false
+    }
+  ],
+  "master": 100,
+  "pitch": 0,
+  "tempo": 1.0,
+  "loop": null,
+  "lyrics": [],
+  "assets": [
+    {
+      "file": "vocals.opus",
+      "bytes": 8769545,
+      "sha256": "c880de8a8d4ed6f7ef8835c05dbb3cd5086c1011552e12d845b87fec63b79cd7"
+    },
+    {
+      "file": "drums.opus",
+      "bytes": 8769714,
+      "sha256": "11a7eec83d64aef857835e122f32b675ac974d4d679177b77d465fb2b23cc027"
+    },
+    {
+      "file": "bass.opus",
+      "bytes": 8769537,
+      "sha256": "e5f7518048a7caf33badb432cb95b03bb0acb95a6ead68b92194d17cfd69d7bf"
+    },
+    {
+      "file": "piano.opus",
+      "bytes": 8769320,
+      "sha256": "1ffe70ea38f7cf1e01f3a401f09e312e3e7cbb1e526832cbbc91c6260f51beb8"
+    },
+    {
+      "file": "acoustic-guitar.opus",
+      "bytes": 8769641,
+      "sha256": "58873f5707ab453d99c7fc17beac7565dfef50001b5748af49738fccdad3594d"
+    },
+    {
+      "file": "electric-guitar.opus",
+      "bytes": 8769398,
+      "sha256": "44793c0345f0a8e285865db4dccfcc8e5bf464546c352ce6a301812d9ddbc69c"
+    },
+    {
+      "file": "other.opus",
+      "bytes": 8769447,
+      "sha256": "d0f95180f404ab46019d5a6b28903b09f829d16a3c92161abec3f20c4726a7db"
+    }
+  ]
+}

@@ -610,6 +610,33 @@ dialog p {
 dialog strong {
   color: #eeeafb;
 }
+#redeem {
+  display: flex;
+  margin: 12px 0 -10px auto;
+  font-size: 12px;
+  color: #9392a6;
+}
+#redeem:hover,
+#redeem:focus-visible {
+  color: var(--accent);
+}
+#redeem-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 18px;
+}
+#code {
+  min-width: 0;
+  background: #11111a;
+  border: 1px solid #545365;
+  border-radius: 8px;
+  padding: 0 10px;
+}
+#code-error {
+  grid-column: 1 / -1;
+  color: #ffb4bf;
+}
 progress,
 #cancel {
   width: 100%;

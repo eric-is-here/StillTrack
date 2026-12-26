@@ -116,6 +116,23 @@
         Use <strong>M</strong> to mute a stem and <strong>S</strong> to solo it. Reset mix restores
         the shared levels. Playback changes last until you close or reload the project.
       </p>
+      <button id="redeem" class="plain" aria-expanded="false" aria-controls="redeem-form">
+        Redeem
+      </button>
+      <form id="redeem-form" hidden>
+        <input
+          id="code"
+          type="text"
+          aria-label="Redeem code"
+          placeholder="Enter code"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+        />
+        <button class="primary" type="submit">Redeem</button>
+        <small id="code-error" role="alert" hidden>Invalid code. Try again.</small>
+      </form>
     </dialog>
     <dialog id="loading" aria-label="Opening project">
       <div class="heading">
