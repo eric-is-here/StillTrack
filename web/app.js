@@ -9,6 +9,7 @@ import {
 
 const $ = (selector) => document.querySelector(selector)
 const paths = {
+  combine: 'M3 5h3c5 0 5 7 10 7h5m-18 7h3c5 0 5-7 10-7m1-4 4 4-4 4',
   sidebar: 'M3 4h18v16H3zM9 4v16',
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
   trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
@@ -515,7 +516,13 @@ function render() {
     engineInfo.textContent += song.device === 'cuda' ? ' · GPU' : ' · CPU'
   timeline.setAttribute('aria-valuemax', song.duration)
   $('#grid').style.setProperty('--count', song.tracks.length)
-  $('#restore-stems').hidden = !song.excluded?.length
+  $('#combine').disabled = song.tracks.length < 2
+  const restore = $('#restore-stems')
+  restore.hidden = !song.excluded?.length && !song.beforeCombine
+  restore.title = song.beforeCombine
+    ? 'Undo all combinations and removals'
+    : 'Restore removed stems'
+  restore.setAttribute('aria-label', restore.title)
   $('#stems').replaceChildren()
   for (const t of song.tracks) {
     const color = colors[t.name]
@@ -1340,9 +1347,9 @@ async function exportProject() {
       frames: Math.round(song.duration * 44100),
       analysis: song.analysis,
       bpm: song.bpm,
-      // Edited Auto-Stem projects must not carry excluded audio in a raw backup.
-      auto: song.mode === 'auto' && !song.excluded?.length,
-      detected: song.excluded?.length ? [] : song.detected || [],
+      // Share the final audio for edited groups, without the original raw tracks.
+      auto: song.mode === 'auto' && !song.excluded?.length && !song.beforeCombine,
+      detected: song.excluded?.length || song.beforeCombine ? [] : song.detected || [],
       ...projectSettings(),
     }
     const metadata = new Blob([JSON.stringify(session)])
@@ -1474,6 +1481,33 @@ function instrumentScores() {
 
 $('#restore-stems').onclick = () => updateStems()
 
+$('#combine').onclick = () => {
+  const names = song.tracks.map((t) => t.name)
+  dialog(
+    'Combine stems',
+    `<label>Combine into<select id="destination">${names.map((name) => `<option>${name}</option>`).join('')}</select></label>
+    <p>Select the parts to add. The combined stem uses the destination’s name, volume, mute and solo settings.</p>
+    ${names.map((name) => `<label class="part"><input type="checkbox" value="${name}"><i class="instrument" style="--color:${colors[name]}">${icon(name)}</i>${name}</label>`).join('')}
+    <button class="primary" id="apply-combine" disabled>Combine stems</button>`,
+  )
+  const destination = $('#destination')
+  const apply = $('#apply-combine')
+  const checks = [...content.querySelectorAll('.part input')]
+  const selected = () => checks.filter((input) => input.checked).map((input) => input.value)
+  function refresh() {
+    for (const input of checks) {
+      input.parentElement.hidden = input.value === destination.value
+      if (input.parentElement.hidden) input.checked = false
+    }
+    apply.disabled = !selected().length
+    apply.textContent = 'Combine into ' + destination.value
+  }
+  destination.onchange = refresh
+  for (const input of checks) input.onchange = refresh
+  refresh()
+  apply.onclick = () => updateStems({ combine: [destination.value, ...selected()] })
+}
+
 function manageStems() {
   const options = instrumentScores()
     .filter((item) => item.name !== 'Other')
@@ -1486,7 +1520,7 @@ function manageStems() {
     'Manage stems',
     `<p>Checked instruments get their own tracks. Other collects the rest. Percentages show estimated audio energy.</p>
     ${options}<button id="restore-parts" class="plain">Restore automatic selection</button>
-    ${song.excluded?.length ? '<p>Regrouping restores removed stems. Unchecked parts go into Other.</p>' : ''}
+    ${song.excluded?.length || song.beforeCombine ? '<p>Regrouping undoes combinations and removals. Unchecked parts go into Other.</p>' : ''}
     <button class="primary" id="apply-parts">Apply to mixer</button>`,
   )
   const checks = [...content.querySelectorAll('.part input')]
@@ -1495,11 +1529,11 @@ function manageStems() {
   }
   $('#apply-parts').onclick = () => {
     const keep = checks.filter((input) => input.checked).map((input) => input.value)
-    updateStems(keep)
+    updateStems({ keep })
   }
 }
 
-async function updateStems(keep) {
+async function updateStems({ keep, combine } = {}) {
   if (pending) return
   const request = (pending = new AbortController())
   const resume = playing
@@ -1510,16 +1544,28 @@ async function updateStems(keep) {
   )
   $('#cancel').onclick = () => modal.close()
   try {
-    const result = keep ? await regroup(song.raw, request.signal, keep) : { zip: song.zip }
+    let result
+    if (combine) {
+      const params = new URLSearchParams({ combine: combine.join(',') })
+      const response = await postWithProgress('/regroup?' + params, song.zip, request.signal)
+      result = { zip: await response.blob(), beforeCombine: song.beforeCombine || song.zip }
+    } else if (keep) {
+      result = await regroup(song.raw, request.signal, keep)
+    } else {
+      result = { zip: song.beforeCombine || song.zip }
+    }
     showProgress(99, 'Preparing the mixer')
-    const tracks = await unpack(result.zip, !!song.engine && song.engine !== 'dsp')
+    const excluded = combine ? song.excluded || [] : []
+    const tracks = (await unpack(result.zip, !!song.engine && song.engine !== 'dsp')).filter(
+      (track) => !excluded.includes(track.name),
+    )
     request.signal.throwIfAborted()
     for (const track of tracks) {
       const old = song.tracks.find((t) => t.name === track.name)
       if (old) Object.assign(track, { gain: old.gain, mute: old.mute, solo: old.solo })
     }
     disconnectPlayer()
-    song = { ...song, ...result, tracks, excluded: [] }
+    song = { ...song, beforeCombine: null, ...result, tracks, excluded }
     if (song.project) song.project = projectSettings()
     render()
     showProgress(100, 'Stems ready')
@@ -1584,7 +1630,7 @@ $('#guide').onclick = () =>
     `<ol>
   <li>Upload audio or video<p>Choose New track or drop a file on the mixer. Video uses the first audio track. Drag the waveform handles or enter start and end times in seconds. Preview the selection or keep the full track. The player and exports use the selected range.</p></li>
   <li>Choose an engine and mode<p>Auto-Stem detects parts using Demucs or DeFormer-S. Open Other or Instrument analysis to change groups. Rust DSP offers AI-free filtering. The library saves the source and stems in this browser for reuse.</p></li>
-  <li>Listen, mix and practice<p>Mute (M) or solo (S) a stem. Adjust master volume beside Play. Video follows the mix below the stems. Drag the playhead, set a loop, adjust pitch or tempo, and import timed LRC lyrics. Space toggles playback. Arrow keys skip 5 seconds.</p></li>
+  <li>Listen, mix and practice<p>Mute (M) or solo (S) a stem. Choose Combine, pick the stem to keep and check the parts to add. Restore undoes all combinations and removals. Adjust master volume beside Play. Video follows the mix below the stems. Drag the playhead, set a loop, adjust pitch or tempo, and import timed LRC lyrics. Space toggles playback. Arrow keys skip 5 seconds.</p></li>
   <li>Export your tracks<p>Choose WAV, MP3 or MIDI for individual tracks or a ZIP. Project Export saves the mix and all stems in one .dawproject. Open it from New track or drop it on the mixer to skip separation.</p></li>
 </ol>`,
   )

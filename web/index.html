@@ -83,7 +83,12 @@
         <section class="mixer" aria-label="Stem mixer">
           <div class="grid" id="grid">
             <div class="tools">
-              <button class="plain" id="reset"><i data-icon="reset"></i>Reset mix</button>
+              <button class="plain" id="reset" aria-label="Reset mix" title="Reset mix">
+                <i data-icon="reset"></i><span>Reset mix</span>
+              </button>
+              <button class="plain" id="combine" title="Combine stems" aria-label="Combine stems">
+                <i data-icon="combine"></i>Combine
+              </button>
               <button
                 class="plain"
                 id="restore-stems"

@@ -51,7 +51,7 @@ pub async fn convert(
     })
 }
 
-fn valid_stem(name: &str) -> bool {
+pub(crate) fn valid_stem(name: &str) -> bool {
     name == "Instrumental" || NAMES.contains(&name) || DEFORMER_NAMES.contains(&name)
 }
 

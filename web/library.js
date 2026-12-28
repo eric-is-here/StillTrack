@@ -24,13 +24,23 @@ export const listEntries = () => read('entries')
 export const readSplit = (key) => read('splits', key)
 
 export async function openEntry(entry) {
+  const grouped = entry.mode === 'auto' || entry.combined
   const [file, split, group] = await Promise.all([
     entry.project ? null : read('sources', entry.source),
     readSplit(entry.key),
-    entry.mode === 'auto' ? read('groups', entry.id) : null,
+    grouped ? read('groups', entry.id) : null,
   ])
-  if ((!file && !entry.project) || !split || (entry.mode === 'auto' && !group))
+  if ((!file && !entry.project) || !split || (grouped && !group))
     throw Error('Saved track unavailable. Import the original file again.')
+  // Original Auto-Stem entries store just the grouped ZIP.
+  if (entry.combined)
+    return {
+      ...entry,
+      file,
+      ...split,
+      zip: group.zip,
+      beforeCombine: group.beforeCombine || split.raw,
+    }
   return { ...entry, file, ...split, zip: group || split.raw }
 }
 
@@ -50,7 +60,8 @@ async function write(update) {
 }
 
 export function saveEntry(song) {
-  const { file, tracks, zip, raw, ...entry } = song
+  const { file, tracks, zip, raw, beforeCombine, ...entry } = song
+  entry.combined = !!beforeCombine
   entry.count = tracks.length
   entry.saved = Date.now()
   return write((entries, sources, splits, groups) => {
@@ -75,7 +86,10 @@ export function saveEntry(song) {
           entry.key,
         )
     }
-    if (entry.mode === 'auto') groups.put(zip, entry.id)
+    if (entry.combined)
+      groups.put({ zip, beforeCombine: entry.mode === 'auto' ? beforeCombine : null }, entry.id)
+    else if (entry.mode === 'auto') groups.put(zip, entry.id)
+    else groups.delete(entry.id)
   })
 }
 

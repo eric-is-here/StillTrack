@@ -259,15 +259,26 @@ h1 {
   border-right: 1px solid var(--line);
   padding: 0 22px;
 }
-#reset {
+.tools {
+  justify-content: space-between;
+}
+#reset,
+#combine {
   font-size: 13px;
   font-weight: 500;
+  gap: 5px;
 }
-#reset svg {
+#reset svg,
+#combine svg {
   width: 15px;
 }
+#combine {
+  color: var(--accent);
+}
+.tools:has(#restore-stems:not([hidden])) #reset span {
+  display: none;
+}
 #restore-stems {
-  margin-left: auto;
   font-size: 12px;
   color: var(--accent);
 }
@@ -867,14 +878,15 @@ small {
   height: 45px;
 }
 #content > #split,
-#content > #apply-parts {
+#content > #apply-parts,
+#content > #apply-combine {
   position: sticky;
   bottom: 0;
   box-shadow:
     0 15px 0 14px #1b1c22,
     0 -12px 12px #1b1c22;
 }
-dialog:has(#split, #apply-parts) {
+dialog:has(#split, #apply-parts, #apply-combine) {
   scroll-padding-bottom: 90px;
 }
 #content .option[data-mode] {
@@ -1141,8 +1153,16 @@ progress {
   .remove-stem svg {
     display: block;
   }
-  .tools:has(#restore-stems:not([hidden])) #reset svg {
+  #reset span,
+  #combine svg {
     display: none;
+  }
+  #reset {
+    width: 24px;
+  }
+  #combine,
+  #restore-stems {
+    font-size: 12px;
   }
   .track-top.long b {
     font-size: 12px;
@@ -1411,13 +1431,19 @@ main {
   flex-wrap: wrap;
   justify-content: space-between;
 }
-#auto-model {
+#auto-model,
+#destination {
   color: inherit;
   background: var(--pane);
   border: 1px solid #575460;
   border-radius: 7px;
   padding: 8px;
   font: inherit;
+}
+#destination {
+  display: block;
+  width: 100%;
+  margin: 8px 0 16px;
 }
 .part {
   border-bottom: 1px solid var(--line);

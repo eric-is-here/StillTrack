@@ -17,6 +17,8 @@ use zip::{CompressionMethod, ZipArchive};
 pub struct Selection {
     // Omitted for automatic detection. An empty list groups everything into Other.
     keep: Option<String>,
+    // First name is the destination, followed by one or more sources.
+    combine: Option<String>,
 }
 
 pub async fn regroup(
@@ -76,6 +78,10 @@ fn detected(part: &[f64], mix: &[f64], samples: usize) -> bool {
 
 fn group(dir: &TempDir, selection: Selection, progress: &Progress) -> Result<Response> {
     let mut archive = ZipArchive::new(File::open(dir.path().join("source"))?)?;
+    if let Some(list) = selection.combine {
+        ensure!(selection.keep.is_none(), "Choose one grouping operation.");
+        return combine(dir, &mut archive, &list, progress);
+    }
     let names = match archive.len() {
         4 => Mode::Four.names(),
         6 => Mode::Six.names(),
@@ -90,23 +96,8 @@ fn group(dir: &TempDir, selection: Selection, progress: &Progress) -> Result<Res
             5 + (50 * index / names.len()) as u8,
             "Detecting instruments",
         );
-        let mut entry = archive.by_index(index)?;
-        ensure!(
-            entry.name() == format!("{name}.wav")
-                && entry.compression() == CompressionMethod::Stored,
-            "Invalid source stem."
-        );
-        let path = dir.path().join(name);
-        io::copy(&mut entry, &mut File::create(&path)?)?;
-        let mut reader = WavReader::open(&path)?;
+        let mut reader = read_stem(dir, &mut archive, index, name)?;
         let len = reader.len() as usize;
-        ensure!(
-            reader.spec() == SPEC
-                && len > 0
-                && len.is_multiple_of(2)
-                && entry.size() == 44 + 2 * len as u64,
-            "Invalid stereo WAV."
-        );
         if index == 0 {
             samples = len;
             mix = vec![0.; len.div_ceil(WINDOW)];
@@ -143,34 +134,7 @@ fn group(dir: &TempDir, selection: Selection, progress: &Progress) -> Result<Res
         names.iter().copied().partition(|name| keep.contains(name));
     if !grouped.is_empty() {
         progress.update(60, "Combining quieter parts");
-        let mut sum = vec![0_i32; samples];
-        for name in grouped {
-            let reader = WavReader::open(dir.path().join(name))?;
-            for (out, sample) in sum.iter_mut().zip(reader.into_samples::<i16>()) {
-                *out += i32::from(sample?);
-            }
-        }
-        let peak = sum.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0);
-        let gain = 32767.0 / peak.max(32767) as f64;
-        // Apply one gain to every stem if the combined part would clip.
-        if gain < 1.0 {
-            for name in &visible {
-                let path = dir.path().join(name);
-                let reader = WavReader::open(&path)?;
-                let scaled = dir.path().join("scaled.wav");
-                let mut output = WavWriter::create(&scaled, SPEC)?;
-                for sample in reader.into_samples::<i16>() {
-                    output.write_sample((f64::from(sample?) * gain).round() as i16)?;
-                }
-                output.finalize()?;
-                std::fs::rename(scaled, path)?;
-            }
-        }
-        let mut output = WavWriter::create(dir.path().join("Other"), SPEC)?;
-        for value in sum {
-            output.write_sample((f64::from(value) * gain).round() as i16)?;
-        }
-        output.finalize()?;
+        mix_stems(dir, &grouped, "Other", &visible, samples)?;
         visible.push("Other");
     }
     let zip = pack(&visible, dir, progress)?;
@@ -179,6 +143,119 @@ fn group(dir: &TempDir, selection: Selection, progress: &Progress) -> Result<Res
         "application/zip",
         [("x-detected", &automatic.join(","))],
     )
+}
+
+fn read_stem(
+    dir: &TempDir,
+    archive: &mut ZipArchive<File>,
+    index: usize,
+    name: &str,
+) -> Result<WavReader<io::BufReader<File>>> {
+    let mut entry = archive.by_index(index)?;
+    ensure!(
+        crate::export::valid_stem(name)
+            && entry.name() == format!("{name}.wav")
+            && entry.compression() == CompressionMethod::Stored,
+        "Invalid source stem."
+    );
+    let path = dir.path().join(name);
+    io::copy(&mut entry, &mut File::create(&path)?)?;
+    let reader = WavReader::open(&path)?;
+    let len = reader.len();
+    ensure!(
+        reader.spec() == SPEC
+            && len > 0
+            && len.is_multiple_of(2)
+            && entry.size() == 44 + 2 * u64::from(len),
+        "Invalid stereo WAV."
+    );
+    Ok(reader)
+}
+
+fn combine(
+    dir: &TempDir,
+    archive: &mut ZipArchive<File>,
+    list: &str,
+    progress: &Progress,
+) -> Result<Response> {
+    let count = archive.len();
+    ensure!((2..=12).contains(&count), "Expected 2 to 12 stems.");
+    let mut names = Vec::new();
+    let mut samples = 0;
+    for index in 0..count {
+        progress.update(5 + (45 * index / count) as u8, "Reading stems");
+        let name = archive
+            .by_index(index)?
+            .name()
+            .trim_end_matches(".wav")
+            .to_owned();
+        ensure!(!names.contains(&name), "Duplicate stem.");
+        let reader = read_stem(dir, archive, index, &name)?;
+        let len = reader.len() as usize;
+        ensure!(index == 0 || samples == len, "Stem lengths differ.");
+        samples = len;
+        names.push(name);
+    }
+    let mut grouped = Vec::new();
+    for name in list.split(',') {
+        ensure!(
+            names.iter().any(|n| n == name) && !grouped.contains(&name),
+            "Invalid stem selection."
+        );
+        grouped.push(name);
+    }
+    ensure!(grouped.len() >= 2, "Select at least two stems.");
+    let destination = grouped[0];
+    let visible: Vec<_> = names
+        .iter()
+        .map(String::as_str)
+        .filter(|name| !grouped[1..].contains(name))
+        .collect();
+    progress.update(55, "Combining stems");
+    mix_stems(dir, &grouped, destination, &visible, samples)?;
+    let zip = pack(&visible, dir, progress)?;
+    stream_file(zip, "application/zip", [])
+}
+
+fn mix_stems(
+    dir: &TempDir,
+    grouped: &[&str],
+    destination: &str,
+    visible: &[&str],
+    samples: usize,
+) -> Result<()> {
+    let mut sum = vec![0_i32; samples];
+    for name in grouped {
+        let reader = WavReader::open(dir.path().join(name))?;
+        for (out, sample) in sum.iter_mut().zip(reader.into_samples::<i16>()) {
+            *out += i32::from(sample?);
+        }
+    }
+    let peak = sum.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0);
+    let gain = 32767.0 / peak.max(32767) as f64;
+    // Apply one gain to every stem if the combined part would clip.
+    if gain < 1.0 {
+        for &name in visible {
+            if name == destination {
+                continue;
+            }
+            let path = dir.path().join(name);
+            let reader = WavReader::open(&path)?;
+            let scaled = dir.path().join("scaled.wav");
+            let mut output = WavWriter::create(&scaled, SPEC)?;
+            for sample in reader.into_samples::<i16>() {
+                output.write_sample((f64::from(sample?) * gain).round() as i16)?;
+            }
+            output.finalize()?;
+            std::fs::rename(scaled, path)?;
+        }
+    }
+    let mut output = WavWriter::create(dir.path().join(destination), SPEC)?;
+    for value in sum {
+        output.write_sample((f64::from(value) * gain).round() as i16)?;
+    }
+    output.finalize()?;
+    Ok(())
 }
 
 #[cfg(test)]
