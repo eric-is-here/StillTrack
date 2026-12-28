@@ -441,7 +441,9 @@ async function load(file, mode, engine, crop, model, saved) {
         : await prepareSong(file, mode, engine, crop, model, request.signal)
     request.signal.throwIfAborted()
     showProgress(99, 'Preparing the mixer')
-    const tracks = await unpack(next.zip, !!next.engine && next.engine !== 'dsp')
+    const tracks = (await unpack(next.zip, !!next.engine && next.engine !== 'dsp')).filter(
+      (track) => !next.excluded?.includes(track.name),
+    )
     const settings = next.project
     if (settings) {
       for (const track of tracks) {
@@ -513,6 +515,7 @@ function render() {
     engineInfo.textContent += song.device === 'cuda' ? ' · GPU' : ' · CPU'
   timeline.setAttribute('aria-valuemax', song.duration)
   $('#grid').style.setProperty('--count', song.tracks.length)
+  $('#restore-stems').hidden = !song.excluded?.length
   $('#stems').replaceChildren()
   for (const t of song.tracks) {
     const color = colors[t.name]
@@ -523,8 +526,21 @@ function render() {
       <span class="instrument">${icon(t.name)}</span><b>${t.name}</b>
       <button title="Mute ${t.name}" aria-label="Mute ${t.name}">M</button>
       <button title="Solo ${t.name}" aria-label="Solo ${t.name}">S</button></div>
-      <div class="level">${icon('volume')}<input type="range" aria-label="${t.name} volume" min="0" max="100" value="100"><output>100%</output></div>`
-    const [mute, solo] = track.querySelectorAll('button')
+      <div class="level">${icon('volume')}<input type="range" aria-label="${t.name} volume" min="0" max="100" value="100"><output>100%</output>
+      <button class="plain remove-stem" aria-label="Remove ${t.name} stem">${icon('x')}</button></div>`
+    const [mute, solo, remove] = track.querySelectorAll('button')
+    remove.disabled = song.tracks.length === 1
+    remove.title = remove.disabled ? 'Keep at least one stem' : 'Remove ' + t.name + ' stem'
+    remove.onclick = () => {
+      const keyboard = remove.matches(':focus-visible')
+      const index = song.tracks.indexOf(t)
+      song.excluded = [...(song.excluded || []), t.name]
+      song.tracks.splice(index, 1)
+      send({ remove: index, gains: gains() })
+      render()
+      if ((song.file || song.project) && !song.removed) remember(song)
+      if (keyboard) $('#restore-stems').focus({ preventScroll: true })
+    }
     if (song.mode === 'auto' && t.name === 'Other') {
       const expand = document.createElement('button')
       expand.className = 'manage-other'
@@ -1324,8 +1340,9 @@ async function exportProject() {
       frames: Math.round(song.duration * 44100),
       analysis: song.analysis,
       bpm: song.bpm,
-      auto: song.mode === 'auto',
-      detected: song.detected || [],
+      // Edited Auto-Stem projects must not carry excluded audio in a raw backup.
+      auto: song.mode === 'auto' && !song.excluded?.length,
+      detected: song.excluded?.length ? [] : song.detected || [],
       ...projectSettings(),
     }
     const metadata = new Blob([JSON.stringify(session)])
@@ -1398,14 +1415,22 @@ $('#export').onclick = () => {
     const extension = format === 'midi' ? 'mid' : format
     const filename = track ? track.name + '.' + extension : 'Stems.zip'
     const body = track ? track.blob : song.zip
-    if (format === 'wav') return download(body, filename)
+    const selection =
+      !track && song.excluded?.length
+        ? '?' + new URLSearchParams({ keep: song.tracks.map((t) => t.name).join(',') })
+        : ''
+    if (format === 'wav' && !selection) return download(body, filename)
     const request = new AbortController()
     disposeDialog = () => request.abort()
     for (const control of controls) control.disabled = true
-    status.textContent = format === 'midi' ? 'Transcribing notes locally…' : 'Encoding MP3 locally…'
+    status.textContent = {
+      midi: 'Transcribing notes locally…',
+      mp3: 'Encoding MP3 locally…',
+      wav: 'Packing stems…',
+    }[format]
     try {
       const response = await fetch(
-        '/export/' + format + '/' + encodeURIComponent(track?.name || 'all'),
+        '/export/' + format + '/' + encodeURIComponent(track?.name || 'all') + selection,
         {
           method: 'POST',
           headers: { 'X-StillTrack': 'export' },
@@ -1447,6 +1472,8 @@ function instrumentScores() {
     .sort((a, b) => b.score - a.score)
 }
 
+$('#restore-stems').onclick = () => updateStems()
+
 function manageStems() {
   const options = instrumentScores()
     .filter((item) => item.name !== 'Other')
@@ -1459,47 +1486,53 @@ function manageStems() {
     'Manage stems',
     `<p>Checked instruments get their own tracks. Other collects the rest. Percentages show estimated audio energy.</p>
     ${options}<button id="restore-parts" class="plain">Restore automatic selection</button>
+    ${song.excluded?.length ? '<p>Regrouping restores removed stems. Unchecked parts go into Other.</p>' : ''}
     <button class="primary" id="apply-parts">Apply to mixer</button>`,
   )
   const checks = [...content.querySelectorAll('.part input')]
   $('#restore-parts').onclick = () => {
     for (const input of checks) input.checked = song.detected.includes(input.value)
   }
-  $('#apply-parts').onclick = async () => {
+  $('#apply-parts').onclick = () => {
     const keep = checks.filter((input) => input.checked).map((input) => input.value)
-    const request = (pending = new AbortController())
-    const resume = playing
-    pause()
-    dialog(
-      'Updating mixer',
-      progressBar('Grouping progress', 'Updating stems') + '<button id="cancel">Cancel</button>',
-    )
-    $('#cancel').onclick = () => modal.close()
-    try {
-      const result = await regroup(song.raw, request.signal, keep)
-      showProgress(99, 'Preparing the mixer')
-      const tracks = await unpack(result.zip, true)
-      request.signal.throwIfAborted()
-      for (const track of tracks) {
-        const old = song.tracks.find((t) => t.name === track.name)
-        if (old) Object.assign(track, { gain: old.gain, mute: old.mute, solo: old.solo })
-      }
-      disconnectPlayer()
-      song = { ...song, ...result, tracks }
-      if (song.project) song.project = projectSettings()
-      render()
-      showProgress(100, 'Stems ready')
-      modal.close()
-      if (!song.removed) remember(song)
-    } catch (error) {
-      if (!request.signal.aborted) {
-        modal.close()
-        notify(error.message)
-      }
-    } finally {
-      pending = null
-      if (resume) toggle()
+    updateStems(keep)
+  }
+}
+
+async function updateStems(keep) {
+  if (pending) return
+  const request = (pending = new AbortController())
+  const resume = playing
+  pause()
+  dialog(
+    'Updating mixer',
+    progressBar('Grouping progress', 'Updating stems') + '<button id="cancel">Cancel</button>',
+  )
+  $('#cancel').onclick = () => modal.close()
+  try {
+    const result = keep ? await regroup(song.raw, request.signal, keep) : { zip: song.zip }
+    showProgress(99, 'Preparing the mixer')
+    const tracks = await unpack(result.zip, !!song.engine && song.engine !== 'dsp')
+    request.signal.throwIfAborted()
+    for (const track of tracks) {
+      const old = song.tracks.find((t) => t.name === track.name)
+      if (old) Object.assign(track, { gain: old.gain, mute: old.mute, solo: old.solo })
     }
+    disconnectPlayer()
+    song = { ...song, ...result, tracks, excluded: [] }
+    if (song.project) song.project = projectSettings()
+    render()
+    showProgress(100, 'Stems ready')
+    modal.close()
+    if ((song.file || song.project) && !song.removed) remember(song)
+  } catch (error) {
+    if (!request.signal.aborted) {
+      modal.close()
+      notify(error.message)
+    }
+  } finally {
+    pending = null
+    if (resume) toggle()
   }
 }
 

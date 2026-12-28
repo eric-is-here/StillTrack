@@ -144,8 +144,21 @@ impl Session {
             }
             ensure!(visible == expected, "Invalid Auto-Stem grouping.");
         } else {
+            // Edited projects contain only the remaining audio, in model order.
+            // A DeFormer Auto-Stem mix can end in a combined Other track.
+            let mut expected: Vec<_> = names
+                .iter()
+                .copied()
+                .filter(|n| visible.contains(n))
+                .collect();
+            if matches!(self.model, Mode::Twelve)
+                && expected.len() < names.len()
+                && visible.last() == Some(&"Other")
+            {
+                expected.push("Other");
+            }
             ensure!(
-                visible == names,
+                !visible.is_empty() && visible == expected,
                 "Project tracks do not match the separation mode."
             );
         }

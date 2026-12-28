@@ -14,6 +14,10 @@ class Mixer extends AudioWorkletProcessor {
         this.length = this.tracks[0].length / 2
         this.levels = [...data.gains]
       }
+      if ('remove' in data) {
+        this.tracks.splice(data.remove, 1)
+        this.levels.splice(data.remove, 1)
+      }
       if (data.gains) this.targets = data.gains
       if ('loop' in data) this.loop = data.loop
       if ('playing' in data) this.playing = data.playing

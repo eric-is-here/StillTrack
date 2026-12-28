@@ -2,7 +2,7 @@ use crate::{DEFORMER_NAMES, NAMES, midi, save_source, stream_file};
 use anyhow::{Context, Result, ensure};
 use axum::{
     body::Body,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
@@ -15,13 +15,20 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Format {
+    Wav,
     Mp3,
     Midi,
+}
+
+#[derive(Deserialize)]
+pub struct Selection {
+    keep: Option<String>,
 }
 
 pub async fn convert(
     State(slots): State<Arc<Semaphore>>,
     Path((format, target)): Path<(Format, String)>,
+    Query(selection): Query<Selection>,
     headers: HeaderMap,
     body: Body,
 ) -> Response {
@@ -34,7 +41,7 @@ pub async fn convert(
         let permit = slots.acquire_owned().await?;
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
-            encode(&dir, format, &target)
+            encode(&dir, format, &target, selection.keep.as_deref())
         })
         .await?
     }
@@ -48,9 +55,10 @@ fn valid_stem(name: &str) -> bool {
     name == "Instrumental" || NAMES.contains(&name) || DEFORMER_NAMES.contains(&name)
 }
 
-fn encode(dir: &TempDir, format: Format, target: &str) -> Result<Response> {
+fn encode(dir: &TempDir, format: Format, target: &str, keep: Option<&str>) -> Result<Response> {
     let source = dir.path().join("source");
     let (ext, mime) = match format {
+        Format::Wav => ("wav", "audio/wav"),
         Format::Mp3 => ("mp3", "audio/mpeg"),
         Format::Midi => ("mid", "audio/midi"),
     };
@@ -74,6 +82,7 @@ fn encode(dir: &TempDir, format: Format, target: &str) -> Result<Response> {
             .arg(path)
             .args(["-map", "0:a:0", "-vn", "-map_metadata", "-1"]);
         match format {
+            Format::Wav => return File::open(path).context("Cannot read WAV stem."),
             Format::Mp3 => {
                 let status = ffmpeg
                     .args(["-c:a", "libmp3lame", "-b:a", "320k"])
@@ -127,10 +136,24 @@ fn encode(dir: &TempDir, format: Format, target: &str) -> Result<Response> {
                 .context("Expected a WAV stem.")?
                 .to_owned();
             ensure!(seen.insert(name.clone()), "Duplicate stem.");
+            if keep.is_some_and(|list| !list.split(',').any(|item| item == name)) {
+                continue;
+            }
+            if matches!(format, Format::Wav) {
+                ensure!(valid_stem(&name), "Unknown stem.");
+                output.raw_copy_file(entry)?;
+                continue;
+            }
             io::copy(&mut entry, &mut File::create(&wav)?)?;
             let mut converted = convert(&name, &wav)?;
             output.start_file(format!("{name}.{ext}"), options)?;
             io::copy(&mut converted, &mut output)?;
+        }
+        if let Some(list) = keep {
+            ensure!(
+                list.split(',').all(|name| seen.contains(name)),
+                "Unknown stem selection."
+            );
         }
         (output.finish()?, "application/zip")
     } else {

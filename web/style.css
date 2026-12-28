@@ -266,6 +266,21 @@ h1 {
 #reset svg {
   width: 15px;
 }
+#restore-stems {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--accent);
+}
+button.remove-stem {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+button.remove-stem:hover,
+button.remove-stem:focus-visible {
+  color: #ff998d;
+  background: #ff998d18;
+}
 #ruler {
   position: relative;
   background: #18191e;
@@ -1121,6 +1136,12 @@ progress {
   }
   .track-top.long .instrument,
   .level svg {
+    display: none;
+  }
+  .remove-stem svg {
+    display: block;
+  }
+  .tools:has(#restore-stems:not([hidden])) #reset svg {
     display: none;
   }
   .track-top.long b {
